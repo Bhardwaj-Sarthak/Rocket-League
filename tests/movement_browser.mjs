@@ -96,7 +96,7 @@ async function assertReplayReset(playerCount) {
   assert.equal(await evaluate(lookup('layer') + '.value'), 'density');
   assert.deepEqual(await filteredZones(), []);
   assert.equal(await evaluate("document.querySelectorAll('.player-card').length"), playerCount);
-  assert.equal(await evaluate("document.querySelectorAll('.player-zone:not([hidden])').length"), 1);
+  assert.equal(await evaluate("document.querySelectorAll('.player-zone:not([hidden])').length"), Math.min(2, playerCount));
   assert.equal(await evaluate(lookup('eventContext') + '.hidden'), true);
   assert.ok(await evaluate("Array.from(document.querySelectorAll('#eventRows button')).every(row => Number(row.dataset.timestamp) === 0)"));
   assert.match(await read('metrics'), /Average speed/);
