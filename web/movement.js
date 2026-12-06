@@ -880,7 +880,14 @@ import { EventConsole } from './event-console.mjs';
     N = D.times.length;
     end = D.times[N - 1];
     focus = D.meta.defaultPlayer;
-    selected = new Set([focus]);
+    const opponent = D.players.findIndex(
+      (player) => player.team !== D.players[focus].team,
+    );
+  const second = opponent >= 0
+      ? opponent
+      : D.players.findIndex((_, index) => index !== focus);
+    
+    selected = new Set(second >= 0 ? [focus, second] : [focus]);
     t = frame = lastHeat = 0;
     heatDirty = true;
 
