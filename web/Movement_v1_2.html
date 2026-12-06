@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>RL Analytics | Movement v1.2</title>
+    <link rel="stylesheet" href="/movement.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <small>RL ANALYTICS / REPLAY LAB</small>
+        <h1>Movement analysis</h1>
+      </div>
+      <span class="tag">V1.2 · LOCAL REPLAY</span>
+    </header>
+    <main>
+      <section class="panel replay-library" aria-label="Replay library">
+        <div class="row">
+          <label class="control replay-mode">
+            <small>Library</small>
+            <select id="replayLibrary">
+              <option value="sample">Sample Replays</option>
+              <option value="personal">My Replays</option>
+            </select>
+          </label>
+          <button type="button" class="primary" id="chooseFolder" hidden>
+            Choose replay folder
+          </button>
+          <button type="button" id="uploadReplay" hidden>Upload replay</button>
+          <input type="file" id="replayUpload" accept=".replay" hidden />
+          <button type="button" id="refreshFolder" disabled>Refresh</button>
+          <label class="control replay-file"
+            ><small>Replay</small>
+            <select id="replayFile" disabled>
+              <option value="">Scanning sample replays…</option>
+            </select>
+          </label>
+        </div>
+        <p class="note folder-path" id="folderPath" hidden></p>
+        <p id="libraryStatus" class="note" role="status" aria-live="polite">
+          Scanning sample replays…
+        </p>
+      </section>
+      <form id="replayView" hidden>
+        <div class="row between match-header">
+          <div>
+            <h2 id="matchTitle"></h2>
+            <p class="muted" id="matchMeta"></p>
+          </div>
+          <div class="row">
+            <span class="blue" id="finalBlue"></span
+            ><span class="muted">FINAL</span
+            ><span class="orange" id="finalOrange"></span>
+          </div>
+        </div>
+        <div class="layout">
+          <div>
+            <section class="panel" id="arenaExplorer" aria-labelledby="arenaHeading">
+              <div class="row between">
+                <h2 id="arenaHeading">Arena explorer</h2>
+                <button type="button" id="resetArena" hidden>Back to comparison</button>
+                <div class="score">
+                  <span class="blue" id="blueScore">0</span> :
+                  <span class="orange" id="orangeScore">0</span>
+                  <span
+                    id="clock"
+                    style="font-size: 18px; margin-left: 10px"
+                  ></span>
+                </div>
+              </div>
+              <div class="row" style="margin-top: 12px">
+                <label class="control"
+                  ><small>Heatmap layer</small
+                  ><select id="layer">
+                    <option value="density">Position density</option>
+                    <option value="speed">Average speed</option>
+                    <option value="aerial">Aerial occupancy (Z ≥ 100)</option>
+                    <option value="boost">Boost-active occupancy</option>
+                    <option value="none">Markers only</option>
+                  </select></label
+                ><label class="control"
+                  ><small>Heatmap scope</small
+                  ><select id="scope">
+                    <option value="recent">Last 30 replay seconds</option>
+                    <option value="full">Entire match</option>
+                    <option value="elapsed">Up to playhead</option>
+                    <option value="custom">Custom range</option>
+                  </select></label
+                >
+                <div class="control" id="zoneFilterControl" hidden>
+                  <small id="zoneFilterLabel">Heatmap zone</small>
+                  <details class="zone-filter" id="zoneFilter">
+                    <summary
+                      id="zoneFilterToggle"
+                      aria-labelledby="zoneFilterLabel zoneFilterSummary"
+                    ><span id="zoneFilterSummary">All zones</span></summary>
+                    <div class="zone-filter-menu">
+                      <button type="button" id="allHeatZones">All zones</button>
+                      <div id="zoneChoices" role="group" aria-labelledby="zoneFilterLabel"></div>
+                    </div>
+                  </details>
+                </div>
+              </div>
+              <div class="row heat-options">
+                <label class="control">
+                  <small>Visualization</small>
+                  <select id="heatMode">
+                    <option value="combined">Combined Density</option>
+                    <option value="individual">Individual Player</option>
+                    <option value="team">Team Comparison</option>
+                  </select>
+                </label>
+                <label class="control">
+                  <small>Intensity scale</small>
+                  <select id="heatScale">
+                    <option value="relative">Independent relative</option>
+                    <option value="absolute">Absolute shared</option>
+                  </select>
+                </label>
+                <label class="control">
+                  <small>Heatmap opacity</small>
+                  <input type="range" id="heatOpacity" min="0" max="100" value="78" />
+                </label>
+                <label class="control">
+                  <small>Smoothing</small>
+                  <input type="range" id="heatSmoothing" min="0" max="8" value="4" />
+                </label>
+              </div>
+              <div id="custom" hidden style="margin-top: 8px">
+                <label
+                  >Start <span id="startLabel"></span
+                  ><input
+                    id="start"
+                    type="range"
+                    min="0"
+                    step="1"
+                    value="0" /></label
+                ><label
+                  >End <span id="endLabel"></span
+                  ><input id="end" type="range" min="0" step="1"
+                /></label>
+              </div>
+              <div class="arena-plot">
+                <div class="field" id="singleArena">
+                  <canvas
+                    id="pitch"
+                    width="600"
+                    height="722"
+                    aria-label="Top-down replay field with live player positions, ball and selected heatmap"
+                  ></canvas>
+                </div>
+                <div id="heatComparison" hidden>
+                  <p class="note" id="heatComparisonEmpty" hidden>
+                    Select visible players to compare their heatmaps.
+                  </p>
+                  <div class="heat-panels" id="heatPanels"></div>
+                </div>
+              </div>
+              <div class="row">
+                <small id="low">Low occupancy</small>
+                <div class="legend"></div>
+                <small id="high">High occupancy</small>
+              </div>
+              <div class="row" style="margin-top: 10px">
+                <label><input id="trail" type="checkbox" checked /> Trails</label>
+                <select id="trailDuration" aria-label="Trail duration">
+                  <option value="2">2s</option>
+                  <option value="5" selected>5s</option>
+                  <option value="10">10s</option>
+                  <option value="20">20s</option>
+                  <option value="30">30s</option>
+                </select>
+                <label><input id="playerFocus" type="checkbox" /> Focus profile player
+                </label>
+                <label><input id="pads" type="checkbox" checked /> Boost pads
+                </label>
+                <label><input id="labels" type="checkbox" checked /> Names
+                </label>
+                <label><input id="flip" type="checkbox" /> Flip field</label>
+                <label id="zoneGridControl" hidden>
+                  <input id="zoneGrid" type="checkbox" checked/> Tactical grid
+                </label>
+              </div>
+              <div class="divider"></div>
+              <div class="row between">
+                <span class="time" id="elapsed"></span><small id="phase"></small
+                ><small id="frameNo"></small>
+              </div>
+              <div class="timeline">
+                <div class="goals" id="goalMarkers"></div>
+                <div class="event-markers" id="eventMarkers" aria-label="Filtered replay event markers"></div>
+                <input
+                  id="seek"
+                  aria-label="Replay timeline"
+                  type="range"
+                  min="0"
+                  step="0.01"
+                  value="0"
+                />
+              </div>
+              <div class="row" style="margin-top: 8px">
+                <button type="button" id="back">−5s</button
+                ><button type="button" class="primary" id="play">▶ Play</button
+                ><button type="button" id="forward">+5s</button
+                ><select id="rate" aria-label="Playback speed">
+                  <option>.5×</option>
+                  <option selected>1×</option>
+                  <option>2×</option>
+                  <option>4×</option></select
+                ><label
+                  ><input id="skip" type="checkbox" checked /> Skip inactive
+                  phases</label
+                >
+              </div>
+              <div class="section">
+                <small>GOAL JUMP POINTS</small>
+                <div
+                  class="goalList"
+                  id="goalList"
+                  style="margin-top: 6px"
+                ></div>
+              </div>
+            </section>
+            <section class="panel" aria-labelledby="zoneHeading">
+              <div class="row between">
+                <h2 id="zoneHeading">Tactical zones</h2>
+                <small id="zonePerspective"></small>
+              </div>
+              <p class="note zone-note" id="zoneNote"></p>
+              <div class="zone-table-scroll" id="zoneTable" hidden>
+                <table class="zone-table" aria-labelledby="zoneHeading">
+                  <thead>
+                    <tr>
+                      <th scope="col">Zone</th>
+                      <th scope="col">Time (s)</th>
+                      <th scope="col">Occupancy</th>
+                      <th scope="col">Speed (UU/s)</th>
+                      <th scope="col">Touches</th>
+                      <th scope="col">Boost used</th>
+                    </tr>
+                  </thead>
+                  <tbody id="zoneRows"></tbody>
+                </table>
+              </div>
+              <div id="zoneComparison" hidden>
+                <h2 id="zoneComparisonHeading">Player zone occupancy</h2>
+                <div class="zone-table-scroll">
+                  <table class="zone-table" aria-labelledby="zoneComparisonHeading">
+                    <thead><tr id="zonePlayerHeaders"></tr></thead>
+                    <tbody id="zonePlayerRows"></tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          </div>
+          <aside>
+            <details class="panel event-console" id="eventConsole" open>
+              <summary><strong>Live Match Event Console</strong> <span id="eventCount" class="muted"></span></summary>
+              <div class="event-body">
+                <div class="row event-severity" aria-label="Event severity filters" role="group">
+                  <label><input type="checkbox" id="eventMajor" checked /> Major</label>
+                  <label><input type="checkbox" id="eventMinor" checked /> Minor</label>
+                  <label><input type="checkbox" id="eventTelemetry" /> Telemetry</label>
+                </div>
+                <div class="row event-filters">
+                  <label><small>Category</small><select id="eventCategory"><option value="">All categories</option></select></label>
+                  <label><small>Team</small><select id="eventTeam">
+                    <option value="">All teams</option><option value="0">Blue</option><option value="1">Orange</option>
+                  </select></label>
+                  <label><small>Player</small><select id="eventPlayer"><option value="">All players</option></select></label>
+                </div>
+                <label class="event-scroll-toggle"><input type="checkbox" id="eventAutoScroll" checked /> Auto-scroll</label>
+                <div class="event-feed" tabindex="0" role="region" aria-label="Events through the current replay time">
+                  <p class="note" id="eventEmpty">Events appear as the replay plays.</p>
+                  <ol id="eventRows"></ol>
+                </div>
+                <div class="row event-navigation" aria-label="Event playback controls" role="group">
+                  <button type="button" id="eventPrevious" disabled>Previous event</button>
+                  <button type="button" id="eventNext" disabled>Next event</button>
+                  <button type="button" id="eventReplay" disabled>Replay event</button>
+                </div>
+                <div class="row event-window">
+                  <label><small>Seconds before</small><input type="number" id="eventBefore" min="0" max="30" value="3" /></label>
+                  <label><small>Seconds after</small><input type="number" id="eventAfter" min="0" max="30" value="3" /></label>
+                </div>
+                <section class="event-context" id="eventContext" aria-label="Selected event context" hidden></section>
+                <details class="event-coverage">
+                  <summary>Event source coverage</summary>
+                  <p class="note" id="eventCoverage"></p>
+                </details>
+              </div>
+            </details>
+            <section class="panel">
+              <h2>Heatmap players</h2>
+              <p class="note">
+                Select players for heatmaps and trails. Use Visible and Opacity to style each player in the arena.
+              </p>
+              <p class="note" id="zoneBadgeNote" hidden>Live zones use each player's team perspective.</p>
+              <div class="players" id="players"></div>
+              <div class="row">
+                <button type="button" id="all">All players</button
+                ><button type="button" id="clear">Clear</button
+                ><button type="button" id="focusedOnly">
+                  Focused player only
+                </button>
+              </div>
+              <div class="divider"></div>
+              <label
+                ><input id="active" type="checkbox" checked /> Heatmap: active
+                play only</label
+              >
+              <p class="note" id="heatInfo" style="margin-top: 8px"></p>
+            </section>
+            <section class="panel">
+              <h2>Live frame telemetry</h2>
+              <select
+                  id="focus"
+                  aria-label="Player statistics selection"
+                >
+              </select>
+              <div id="live" class="metrics"></div>
+              <p class="note" style="margin-top: 10px">
+                Speed in Unreal units/second. Boost is shown as a percentage.
+                Missing frames leave the marker hidden.
+              </p>
+            </section>
+            <section class="panel" id="playerProfile">
+              <div class="row between">
+                <h2>Player movement profile</h2>
+              </div>
+              <p class="note" style="margin-top: 5px">
+                Full-match Subtr-actor metrics · independent of heatmap range
+              </p>
+              <div id="metrics" class="metrics"></div>
+              <div id="bands"></div>
+            </section>
+            <section class="panel">
+              <h2>Heatmap settings</h2>
+              <p class="note" style="margin-top: 8px">
+                Relative scaling uses each view's peak. Absolute scaling uses one player-second per cell across views.
+                The speed layer uses colour brightness for 0–2,300 UU/s. Aerial occupancy includes samples at Z ≥ 100 UU.
+              </p>
+              <p class="note" style="margin-top: 8px">
+                Press Space to play or pause, or ←/→ to seek 5 seconds.
+              </p>
+            </section>
+          </aside>
+        </div>
+      </form>
+    </main>
+    <script type="module" src="/movement.js"></script>
+  </body>
+</html>

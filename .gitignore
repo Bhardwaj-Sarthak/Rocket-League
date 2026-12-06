@@ -1,0 +1,14 @@
+# Personal replays and private decoder exports
+*.[rR][eE][pP][lL][aA][yY]
+!/data/samples/*.[rR][eE][pP][lL][aA][yY]
+/fixtures/
+/baseline/
+
+# Local environments and generated caches
+.venv*/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+/data/cache/
+/Movement-v1.2-github.zip
