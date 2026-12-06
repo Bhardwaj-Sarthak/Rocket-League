@@ -12,3 +12,4 @@ __pycache__/
 .cache/
 /data/cache/
 /Movement-v1.2-github.zip
+/.vercel/

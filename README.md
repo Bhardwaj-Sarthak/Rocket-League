@@ -2,6 +2,12 @@
 
 Browse Rocket League replays saved on your Windows PC. The service decodes the selected file with Subtr-actor and displays it in the Movement arena viewer, with playback, goal jumps, heatmaps, and movement stats.
 
+## Deploy the sample demo on Vercel
+
+Import this GitHub repository into Vercel and leave the project root at the repository root. The checked-in configuration selects the static files in `web/`, uses Python 3.12 for the functions in `api/`, and bundles the sample directory. Deploy from `main`, then open the deployment URL and select the replay under **Sample Replays**. [Vercel Git deployments](https://vercel.com/docs/git)
+
+The hosted demo analyzes the bundled replay on demand. **My Replays**, folder browsing, and personal uploads are available in the Windows-local app. The hosted demo serves regular JSON responses, so the decoded analysis of any sample added for deployment must fit Vercel's 4.5 MB response limit. The bundled sample currently fits. [Vercel Function limits](https://vercel.com/docs/functions/limitations#request-body-size)
+
 ## Run on Windows
 
 Open PowerShell in this project folder. The tested setup uses 64-bit Python 3.11.5, `subtr-actor-py==2.0.0`, and `numpy==2.4.6`. If `.venv` already works, reuse it and skip the first line.

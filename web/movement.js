@@ -1179,6 +1179,9 @@ import { EventConsole } from './event-console.mjs';
       setStatus(sample ? 'Scanning sample replays…' : 'Scanning for replay files…');
 
       listing = await request('/api/list?' + new URLSearchParams({ library }));
+      const hosted = listing.personalAvailable === false;
+      replayLibrary.closest('label').hidden = hosted;
+      $('hostedReplayNote').hidden = !hosted;
       $('folderPath').textContent = sample ? '' : listing.folder || '';
       $('folderPath').hidden = sample || !listing.folder;
       replayFile.replaceChildren(
@@ -1200,7 +1203,7 @@ import { EventConsole } from './event-console.mjs';
         setStatus('Replay loaded.');
       else if (sample && !listing.files.length)
         setStatus('No sample replays yet. Copy .replay files into data/samples/ and click Refresh.');
-      else if (!listing.folder)
+      else if (!sample && !listing.folder)
         setStatus('Choose a local folder or upload a Rocket League replay.');
       else if (!listing.files.length)
         setStatus('No .replay files found in this folder.');

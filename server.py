@@ -80,6 +80,42 @@ def analyze(path, size, mtime_ns):
     return replay
 
 
+def replay_files(folder, *, sample=False):
+    if folder is None or (sample and not folder.is_dir()):
+        return []
+    files = []
+    for entry in folder.iterdir():
+        if entry.suffix.lower() != ".replay":
+            continue
+        try:
+            path, size, mtime_ns = fingerprint(replay_path(folder, entry.name))
+        except (OSError, ValueError):
+            continue
+        meta = read_listing_metadata(path, size, mtime_ns)
+        if sample and meta is None:
+            continue
+        meta = meta or {}
+        files.append({
+            "name": path.name, "size": size, "modified": mtime_ns / 1e9,
+            "title": meta.get("title"), "date": meta.get("date"),
+        })
+    files.sort(key=lambda entry: (-entry["modified"], entry["name"].casefold()))
+    return files
+
+
+def analyze_replay_file(folder, filename, library):
+    path = replay_path(folder, filename)
+    try:
+        result = analyze(*fingerprint(path))
+    except Exception as exc:
+        raise ValueError(f"Could not analyze {filename}. {exc}") from exc
+    return {**result, "replaySource": library, "includeInPersonalHistory": library == "personal"}
+
+
+def encode_json(value):
+    return json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode()
+
+
 class ReplayServer(ThreadingHTTPServer):
     def __init__(self, port=PORT, folder=None, *, sample_folder=None):
         super().__init__((HOST, port), Handler)
@@ -119,25 +155,8 @@ class ReplayServer(ThreadingHTTPServer):
 
     def list_replays(self, library="personal"):
         folder, revision = self.library_selection(library)
-        files = []
         sample = library == "sample"
-        if (sample and folder.is_dir()) or (not sample and folder not in (None, self.sample_folder)):
-            for entry in folder.iterdir():
-                if entry.suffix.lower() != ".replay":
-                    continue
-                try:
-                    path, size, mtime_ns = fingerprint(replay_path(folder, entry.name))
-                except (OSError, ValueError):
-                    continue
-                meta = read_listing_metadata(path, size, mtime_ns)
-                if sample and meta is None:
-                    continue
-                meta = meta or {}
-                files.append({
-                    "name": path.name, "size": size, "modified": mtime_ns / 1e9,
-                    "title": meta.get("title"), "date": meta.get("date"),
-                })
-        files.sort(key=lambda entry: (-entry["modified"], entry["name"].casefold()))
+        files = [] if not sample and folder == self.sample_folder else replay_files(folder, sample=sample)
         return {
             "folder": str(folder) if folder is not None else None,
             "library": library, "revision": revision, "files": files,
@@ -150,14 +169,10 @@ class ReplayServer(ThreadingHTTPServer):
                 raise ValueError("The replay folder changed. Refresh it and select a replay.")
             if library == "personal" and folder == self.sample_folder:
                 raise ValueError("Open this file from Sample Replays.")
-            path = replay_path(folder, filename)
-            try:
-                result = analyze(*fingerprint(path))
-            except Exception as exc:
-                raise ValueError(f"Could not analyze {filename}. {exc}") from exc
+            result = analyze_replay_file(folder, filename, library)
             if self.library_selection(library) != (folder, current):
                 raise ValueError("The replay folder changed during analysis. Select a replay again.")
-            return {**result, "replaySource": library, "includeInPersonalHistory": library == "personal"}
+            return result
 
     def analyze_upload(self, contents):
         key = sha256(contents).digest()
@@ -196,8 +211,7 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def send_json(self, value, status=200):
-        payload = json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode()
-        self.send_bytes(payload, "application/json; charset=utf-8", status)
+        self.send_bytes(encode_json(value), "application/json; charset=utf-8", status)
 
     def local_request(self, origin_required=False):
         host = self.headers.get("Host")

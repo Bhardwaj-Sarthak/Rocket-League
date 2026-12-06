@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "web",
+  "functions": {
+    "api/*.py": {
+      "includeFiles": "data/samples/**",
+      "excludeFiles": "{web/**,tests/**,fixtures/**,baseline/**,.venv*/**}",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/", "destination": "/Movement_v1_2.html" }
+  ]
+}
